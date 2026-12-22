@@ -2,7 +2,21 @@ import { APIRequestContext } from '@playwright/test'
 import testData from '../testData'
 import { jsonRequest, JsonResponse } from '../http'
 import { MusicianResponse } from '../musician'
-import { Event, EventUpdate, SearchEventsFilter, SearchEventsResponse } from '@fingerprint/node-sdk'
+import {
+  Event,
+  EventUpdate,
+  LabelSubmission,
+  LabelSubmissionBulkRequest,
+  LabelSubmissionBulkResult,
+  LabelSubmissionEventRequest,
+  LabelSubmissionEventResult,
+  LabelSubmissionSearch,
+  LabelSubmissionUploadDestination,
+  LabelSubmissionUploadRequest,
+  ListLabelSubmissionsFilter,
+  SearchEventsFilter,
+  SearchEventsResponse,
+} from '@fingerprint/node-sdk'
 
 export type UpdateEventParams = EventUpdate & {
   api_key?: string
@@ -31,6 +45,21 @@ export type SearchEventsParams = SearchEventsFilter & {
 
 export type GetEventsParams = { api_key: string; region: string; event_id: string }
 
+type AuthParams = {
+  api_key?: string
+  region?: string
+}
+
+export type SubmitEventFraudLabelsParams = AuthParams & LabelSubmissionEventRequest
+
+export type SubmitBulkFraudLabelsParams = AuthParams & LabelSubmissionBulkRequest
+
+export type StartFraudLabelsUploadParams = AuthParams & LabelSubmissionUploadRequest
+
+export type ListLabelSubmissionsParams = AuthParams & NonNullable<ListLabelSubmissionsFilter>
+
+export type GetLabelSubmissionParams = AuthParams & { source_id: string }
+
 export type ExtractFingerprintV4ApiReturnType<Method extends keyof FingerprintV4Api> =
   FingerprintV4Api[Method] extends (...args: any[]) => Promise<JsonResponse<infer Data>> ? Data : never
 
@@ -42,6 +71,16 @@ export interface FingerprintV4Api {
   searchEvents(params: SearchEventsParams): Promise<JsonResponse<SearchEventsResponse>>
 
   deleteVisitor(params: DeleteVisitorParams): Promise<JsonResponse<unknown>>
+
+  submitEventFraudLabels(params: SubmitEventFraudLabelsParams): Promise<JsonResponse<LabelSubmissionEventResult>>
+
+  submitBulkFraudLabels(params: SubmitBulkFraudLabelsParams): Promise<JsonResponse<LabelSubmissionBulkResult>>
+
+  startFraudLabelsUpload(params: StartFraudLabelsUploadParams): Promise<JsonResponse<LabelSubmissionUploadDestination>>
+
+  listLabelSubmissions(params: ListLabelSubmissionsParams): Promise<JsonResponse<LabelSubmissionSearch>>
+
+  getLabelSubmission(params: GetLabelSubmissionParams): Promise<JsonResponse<LabelSubmission>>
 }
 
 export class SdkFingerprintV4Api implements FingerprintV4Api {
@@ -73,6 +112,30 @@ export class SdkFingerprintV4Api implements FingerprintV4Api {
 
   async unseal(params: UnsealParams) {
     return this.doRequest<Event>('/v4/unseal', params, 'post')
+  }
+
+  async submitEventFraudLabels(
+    params: SubmitEventFraudLabelsParams
+  ): Promise<JsonResponse<LabelSubmissionEventResult>> {
+    return this.doRequest('/v4/submitEventFraudLabels', params, 'post')
+  }
+
+  async submitBulkFraudLabels(params: SubmitBulkFraudLabelsParams): Promise<JsonResponse<LabelSubmissionBulkResult>> {
+    return this.doRequest('/v4/submitBulkFraudLabels', params, 'post')
+  }
+
+  async startFraudLabelsUpload(
+    params: StartFraudLabelsUploadParams
+  ): Promise<JsonResponse<LabelSubmissionUploadDestination>> {
+    return this.doRequest('/v4/startFraudLabelsUpload', params, 'post')
+  }
+
+  async listLabelSubmissions(params: ListLabelSubmissionsParams): Promise<JsonResponse<LabelSubmissionSearch>> {
+    return this.doRequest('/v4/listLabelSubmissions', params)
+  }
+
+  async getLabelSubmission(params: GetLabelSubmissionParams): Promise<JsonResponse<LabelSubmission>> {
+    return this.doRequest('/v4/getLabelSubmission', params)
   }
 
   private async doRequest<T>(path: string, params: any, method: 'post' | 'get' = 'get'): Promise<JsonResponse<T>> {
@@ -145,6 +208,84 @@ export class RealFingerprintV4Api implements FingerprintV4Api {
       url: `${this.baseURL}/events/${params.event_id}`,
       headers: {
         Authorization: `Bearer ${params.api_key}`,
+        'content-type': 'application/json',
+      },
+    })
+  }
+
+  async submitEventFraudLabels({
+    api_key,
+    region,
+    ...params
+  }: SubmitEventFraudLabelsParams): Promise<JsonResponse<LabelSubmissionEventResult>> {
+    return await jsonRequest<LabelSubmissionEventResult>({
+      request: this.request,
+      url: `${this.baseURL}/labels`,
+      params,
+      method: 'post',
+      headers: {
+        Authorization: `Bearer ${api_key}`,
+        'content-type': 'application/json',
+      },
+    })
+  }
+
+  async submitBulkFraudLabels({
+    api_key,
+    region,
+    ...params
+  }: SubmitBulkFraudLabelsParams): Promise<JsonResponse<LabelSubmissionBulkResult>> {
+    return await jsonRequest<LabelSubmissionBulkResult>({
+      request: this.request,
+      url: `${this.baseURL}/labels/bulk`,
+      params,
+      method: 'post',
+      headers: {
+        Authorization: `Bearer ${api_key}`,
+        'content-type': 'application/json',
+      },
+    })
+  }
+
+  async startFraudLabelsUpload({
+    api_key,
+    region,
+    ...params
+  }: StartFraudLabelsUploadParams): Promise<JsonResponse<LabelSubmissionUploadDestination>> {
+    return await jsonRequest<LabelSubmissionUploadDestination>({
+      request: this.request,
+      url: `${this.baseURL}/labels/upload`,
+      params,
+      method: 'post',
+      headers: {
+        Authorization: `Bearer ${api_key}`,
+        'content-type': 'application/json',
+      },
+    })
+  }
+
+  async listLabelSubmissions({
+    api_key,
+    region,
+    ...params
+  }: ListLabelSubmissionsParams): Promise<JsonResponse<LabelSubmissionSearch>> {
+    return await jsonRequest<LabelSubmissionSearch>({
+      request: this.request,
+      url: `${this.baseURL}/label-submissions`,
+      params,
+      headers: {
+        Authorization: `Bearer ${api_key}`,
+        'content-type': 'application/json',
+      },
+    })
+  }
+
+  async getLabelSubmission({ api_key, source_id }: GetLabelSubmissionParams): Promise<JsonResponse<LabelSubmission>> {
+    return await jsonRequest<LabelSubmission>({
+      request: this.request,
+      url: `${this.baseURL}/label-submissions/${source_id}`,
+      headers: {
+        Authorization: `Bearer ${api_key}`,
         'content-type': 'application/json',
       },
     })
