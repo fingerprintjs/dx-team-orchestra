@@ -14,6 +14,15 @@ func Init(apiKey string, region string) *fingerprint.Client {
 }
 
 func ProcessResponse(data interface{}, httpRes *http.Response, err error) response.MusicianResponse {
+	// Check this before AsErrorResponse, which keeps only the `error` field of a rejected label submission
+	if rejectedErr, ok := fingerprint.AsLabelSubmissionRejectedError(err); ok {
+		return response.MusicianResponse{
+			Code:             httpRes.StatusCode,
+			OriginalResponse: fmt.Sprintf("%v", httpRes),
+			ParsedResponse:   rejectedErr,
+		}
+	}
+
 	if fpErr, ok := fingerprint.AsErrorResponse(err); ok {
 		return response.MusicianResponse{
 			Code:             httpRes.StatusCode,
