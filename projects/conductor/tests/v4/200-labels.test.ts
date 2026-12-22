@@ -141,6 +141,9 @@ test.describe('Labels Suite', () => {
       expect(data.submissions.map(({ source_id }) => source_id)).toEqual(
         expect.arrayContaining([bulkSourceId, uploadSourceId])
       )
+      // An SDK that drops the filter gets submissions with other statuses too
+      const statuses = data.submissions.map(({ status }) => status)
+      expect(statuses.filter((status) => !['completed', 'queued'].includes(status))).toEqual([])
     })
 
     await test.step('paginate submissions', async () => {
