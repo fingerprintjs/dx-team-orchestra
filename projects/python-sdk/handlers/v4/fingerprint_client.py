@@ -6,6 +6,7 @@ from pydantic_core import to_jsonable_python
 from fingerprint_server_sdk import FingerprintApi, Configuration
 from fingerprint_server_sdk.api_response import ApiResponse
 from fingerprint_server_sdk.configuration import Region
+from fingerprint_server_sdk.exceptions import UnprocessableEntityException
 from fingerprint_server_sdk.rest import ApiException
 from flask import request, jsonify
 
@@ -35,6 +36,14 @@ def prepare_response(data, code, raw_data):
 
 
 def prepare_error_response(error: Exception):
+    if isinstance(error, UnprocessableEntityException):
+        # Return only the SDK's typed error, so that the tests fail if the SDK can't deserialize it
+        return {
+            "code": error.status,
+            "originalResponse": str(error),
+            "parsedResponse": to_jsonable_python(error.data.to_dict()) if error.data is not None else None,
+        }
+
     if isinstance(error, ApiException):
         try:
             parsed = json.loads(error.body) if error.body else str(error.reason)

@@ -6,6 +6,7 @@ import com.fingerprint.v4.sdk.ApiClient;
 import com.fingerprint.v4.sdk.ApiException;
 import com.fingerprint.v4.sdk.ApiResponse;
 import com.fingerprint.v4.sdk.Configuration;
+import com.fingerprint.v4.sdk.LabelSubmissionRejectedException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -81,7 +82,14 @@ public class LabelsController {
         try {
             final ApiResponse<T> response = apiCall.execute(new FingerprintApi(client));
             return ResponseEntity.ok(new MusicianResponse(response.getStatusCode(), response.getData(), response.getData()));
+        } catch (LabelSubmissionRejectedException e) {
+            return ResponseEntity.ok(
+                    new MusicianResponse(e.getCode(), e.getMessage(), e.getLabelSubmissionRejectedError()));
         } catch (ApiException e) {
+            // Without the SDK's typed error, return no body, so that the tests fail
+            if (e.getCode() == 422) {
+                return ResponseEntity.ok(new MusicianResponse(e.getCode(), e.getMessage(), null));
+            }
             return ResponseEntity.ok(new MusicianResponse(e));
         }
     }

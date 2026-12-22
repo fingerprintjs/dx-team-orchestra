@@ -85,6 +85,14 @@ public class LabelsController(FingerprintV4Factory factory) : ControllerBase
         {
             var (response, data) = await apiCall(factory.CreateApi(apiKey, region));
 
+            // Return only the SDK's typed error, so that the tests fail if the SDK can't deserialize it
+            if (response.StatusCode == HttpStatusCode.UnprocessableEntity
+                && response is IUnprocessableContent<LabelSubmissionRejectedError> rejected)
+            {
+                return Ok(new MusicianResponse<object?>(
+                    response.StatusCode, response.RawContent, rejected.TryUnprocessableContent(out var error) ? error : null));
+            }
+
             return Ok(new MusicianResponse<object>(
                 response.StatusCode, response.RawContent, data ?? Utils.ParseRawContent(response.RawContent)));
         }
