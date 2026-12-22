@@ -17,9 +17,20 @@ const FIVE_MINUTES = { retries: 31, waitMs: 10_000 }
 
 const nonFraud = (state: boolean): LabelSubmissionLabel[] => [{ label: 'non_fraud', state }]
 
-// A well-formed ID that the API rejects as invalid. Not every made-up suffix is rejected, so keep this one.
-// The timestamp is recent, so the ID isn't rejected for its age.
+// IDs of events that don't exist. The API rejects the first suffix as invalid when labels are submitted. It accepts
+// the second one, and a bulk submission reports the event as unknown once processed. The timestamps are recent, so
+// the IDs aren't rejected for their age.
 const invalidEventId = (daysAgo = 1) => `${Date.now() - daysAgo * DAY_MS}.AbCdEf`
+const unknownEventId = () => `${Date.now() - DAY_MS}.GhIjKl`
+
+const waitForCompletedSubmission = (api: FingerprintV4Api, source_id: string) =>
+  withRetry(async () => {
+    const { response, data } = await api.getLabelSubmission({ ...auth, source_id })
+
+    expect(response.status(), JSON.stringify(data)).toBe(200)
+    expect(data.status).toBe('completed')
+    return data
+  }, FIVE_MINUTES)
 
 test.describe('Labels Suite', () => {
   test('labels an event and tracks its submissions', async ({ identify, sdkApi, assert }) => {
@@ -60,13 +71,7 @@ test.describe('Labels Suite', () => {
       })
       bulkSourceId = data.source_id
 
-      const submission = await withRetry(async () => {
-        const { response, data } = await sdkApi.getLabelSubmission({ ...auth, source_id: bulkSourceId })
-
-        expect(response.status(), JSON.stringify(data)).toBe(200)
-        expect(data.status).toBe('completed')
-        return data
-      }, FIVE_MINUTES)
+      const submission = await waitForCompletedSubmission(sdkApi, bulkSourceId)
 
       expect(submission, JSON.stringify(submission)).toMatchObject({
         source_id: bulkSourceId,
@@ -162,6 +167,32 @@ test.describe('Labels Suite', () => {
       expect(response.status(), JSON.stringify(data)).toBe(200)
       expect(data).toMatchObject({ event_id, status: 'applied' })
     })
+  })
+
+  test('bulk with an unknown event_id - accepted, then rejected during processing', async ({ sdkApi, assert }) => {
+    test.setTimeout(6 * 60 * 1000)
+
+    const event_id = unknownEventId()
+    const { response, data } = await sdkApi.submitBulkFraudLabels({
+      ...auth,
+      events: [{ event_id, labels: nonFraud(true) }],
+    })
+    expect(response.status(), JSON.stringify(data)).toBe(202)
+    expect(data.status).toBe('queued')
+
+    const submission = await waitForCompletedSubmission(sdkApi, data.source_id)
+    expect(submission, JSON.stringify(submission)).toMatchObject({
+      source_id: data.source_id,
+      source_type: 'server_api',
+      total_applied: 0,
+      total_unchanged: 0,
+      total_rejected: 1,
+      errors: {
+        [event_id]: [{ code: 'unknown_event_id', message: expect.stringMatching(/.+/) }],
+      },
+    })
+
+    await assert.thatResponsesMatch('getLabelSubmission', { ...auth, source_id: data.source_id })
   })
 
   test.describe('422 errors', () => {
