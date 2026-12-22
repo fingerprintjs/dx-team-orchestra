@@ -77,8 +77,6 @@ check_version_available() {
         curl -sf "$CHECK_URL" | \
             jq -e ".packages[\"${PHP_PACKAGE}\"][] | select(.version == \"$VERSION\")" > /dev/null
     elif [[ "$LANGUAGE" == "python" ]]; then
-        # PyPI's JSON API can serve a new version before the index pip resolves against includes it,
-        # so check with pip itself.
         CHECK_OUTPUT=$(pip download --no-deps --no-cache-dir --disable-pip-version-check \
             -d "$DOWNLOAD_DIR" "${PY_PACKAGE}==${VERSION}" 2>&1)
     else
