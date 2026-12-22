@@ -55,7 +55,9 @@ public class LabelsController(FingerprintV4Factory factory) : ControllerBase
             Option<List<LabelSubmissionStatus>> statusOption = default;
             if (status is { Count: > 0 })
             {
-                statusOption = new(status.Select(LabelSubmissionStatusValueConverter.FromString).ToList());
+                // To prevent internal error, just response like Server API error
+                try { statusOption = new(status.Select(LabelSubmissionStatusValueConverter.FromString).ToList()); }
+                catch { throw new ApiException("Invalid status filter", HttpStatusCode.BadRequest, "{\"error\":{\"code\":\"request_cannot_be_parsed\",\"message\":\"invalid status\"}}"); }
             }
 
             var apiResponse = await api.ListLabelSubmissionsAsync(
@@ -100,6 +102,11 @@ public class LabelsController(FingerprintV4Factory factory) : ControllerBase
         catch (ArgumentException e) when (string.IsNullOrEmpty(apiKey))
         {
             return Ok(new MusicianResponse<object>(HttpStatusCode.Forbidden, e.Message, new { error = new { code = "secret_api_key_required", message = "secret API key in header is missing or empty" } }));
+        }
+        // SDK rejects an empty ID without sending a request
+        catch (ArgumentException e) when (e.ParamName == "sourceId")
+        {
+            return Ok(new MusicianResponse<object>(HttpStatusCode.NotFound, e.Message, new { error = new { code = "label_submission_not_found", message = "label submission not found" } }));
         }
         catch (Exception e)
         {
