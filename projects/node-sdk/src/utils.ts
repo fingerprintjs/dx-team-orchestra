@@ -1,4 +1,4 @@
-import { Region as V4Region, RequestError as V4RequestError } from '@fingerprint/node-sdk'
+import { LabelSubmissionRejectedError, Region as V4Region, RequestError as V4RequestError } from '@fingerprint/node-sdk'
 import { Region as V3Region, RequestError as V3RequestError } from '@fingerprintjs/fingerprintjs-pro-server-api'
 
 import { MusicianResponse } from './types'
@@ -98,6 +98,22 @@ export async function unwrapV4Error<Response200Type>(error: unknown): Promise<Mu
   // Catch Conductor errors
   if (error instanceof InvalidRequestError) {
     return createErrorResponse(400, 'request_cannot_be_parsed', error.message)
+  }
+
+  if (error instanceof V4RequestError && error.statusCode === 422) {
+    // Return only the SDK's typed error, so that the tests fail if the SDK doesn't throw it
+    return {
+      code: error.statusCode,
+      originalResponse: await error.response.text(),
+      parsedResponse:
+        error instanceof LabelSubmissionRejectedError
+          ? {
+              error: error.responseBody.error,
+              source_id: error.sourceId,
+              label_submission_errors: error.labelSubmissionErrors,
+            }
+          : null,
+    }
   }
 
   if (error instanceof V4RequestError) {
