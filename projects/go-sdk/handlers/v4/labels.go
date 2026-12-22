@@ -103,7 +103,9 @@ func ListLabelSubmissions(w http.ResponseWriter, r *http.Request) {
 	if status := query["status"]; len(status) > 0 {
 		listReq = listReq.Status(convertStrSlice[fingerprint.LabelSubmissionStatus](status))
 	}
-	if limit, err := strconv.ParseInt(query.Get("limit"), 10, 32); err == nil {
+	if query.Has("limit") {
+		// Send the limit even if it can't be parsed, so that the API validates it. ParseInt caps out-of-range values.
+		limit, _ := strconv.ParseInt(query.Get("limit"), 10, 32)
 		listReq = listReq.Limit(int32(limit))
 	}
 	if paginationKey := query.Get("pagination_key"); paginationKey != "" {
