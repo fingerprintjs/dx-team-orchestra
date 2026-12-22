@@ -17,8 +17,9 @@ const FIVE_MINUTES = { retries: 31, waitMs: 10_000 }
 
 const nonFraud = (state: boolean): LabelSubmissionLabel[] => [{ label: 'non_fraud', state }]
 
-// A well-formed ID of an event that doesn't exist. The timestamp is recent, so the ID isn't rejected for its age.
-const unknownEventId = (suffix: string) => `${Date.now() - DAY_MS}.${suffix}`
+// A well-formed ID that the API rejects as invalid. Not every made-up suffix is rejected, so keep this one.
+// The timestamp is recent, so the ID isn't rejected for its age.
+const invalidEventId = (daysAgo = 1) => `${Date.now() - daysAgo * DAY_MS}.AbCdEf`
 
 test.describe('Labels Suite', () => {
   test('labels an event and tracks its submissions', async ({ identify, sdkApi, assert }) => {
@@ -164,19 +165,16 @@ test.describe('Labels Suite', () => {
   })
 
   test.describe('422 errors', () => {
-    const rejectedResponse = (eventIds: string[]) => ({
+    const rejectedResponse = (eventIds: string[], code: unknown = expect.stringMatching(/.+/)) => ({
       error: expect.objectContaining({ code: 'label_submission_rejected' }),
       source_id: expect.stringMatching(/.+/),
       label_submission_errors: Object.fromEntries(
-        eventIds.map((eventId) => [
-          eventId,
-          [expect.objectContaining({ code: expect.stringMatching(/.+/), message: expect.stringMatching(/.+/) })],
-        ])
+        eventIds.map((eventId) => [eventId, [expect.objectContaining({ code, message: expect.stringMatching(/.+/) })]])
       ),
     })
 
-    test('unknown event_id - label submission rejected', async ({ assert }) => {
-      const eventId = unknownEventId('AbCdEf')
+    test('invalid event_id - label submission rejected', async ({ assert }) => {
+      const eventId = invalidEventId()
 
       await assert.thatResponseMatch({
         expectedStatusCode: 422,
@@ -186,12 +184,12 @@ test.describe('Labels Suite', () => {
       })
     })
 
-    test('bulk with only unknown event_ids - label submission rejected', async ({ assert }) => {
-      const eventIds = [unknownEventId('AbCdEf'), unknownEventId('GhIjKl')]
+    test('bulk with only invalid event_ids - label submission rejected', async ({ assert }) => {
+      const eventIds = [invalidEventId(1), invalidEventId(2)]
 
       await assert.thatResponseMatch({
         expectedStatusCode: 422,
-        expectedResponse: rejectedResponse(eventIds),
+        expectedResponse: rejectedResponse(eventIds, 'invalid_event_id'),
         strict: false,
         callback: (api) =>
           api.submitBulkFraudLabels({
@@ -244,11 +242,11 @@ test.describe('Labels Suite', () => {
     type AuthParams = { api_key?: string; region?: string }
     const calls: Record<string, (api: FingerprintV4Api, params: AuthParams) => Promise<JsonResponse<unknown>>> = {
       submitEventFraudLabels: (api, params) =>
-        api.submitEventFraudLabels({ ...params, event_id: unknownEventId('AbCdEf'), labels: nonFraud(true) }),
+        api.submitEventFraudLabels({ ...params, event_id: invalidEventId(), labels: nonFraud(true) }),
       submitBulkFraudLabels: (api, params) =>
         api.submitBulkFraudLabels({
           ...params,
-          events: [{ event_id: unknownEventId('AbCdEf'), labels: nonFraud(true) }],
+          events: [{ event_id: invalidEventId(), labels: nonFraud(true) }],
         }),
       startFraudLabelsUpload: (api, params) => api.startFraudLabelsUpload({ ...params, file_name: 'orchestra.csv' }),
       listLabelSubmissions: (api, params) => api.listLabelSubmissions(params),
