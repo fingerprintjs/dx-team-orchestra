@@ -2,6 +2,7 @@ import json
 from typing import Callable
 
 from pydantic import ValidationError
+from pydantic_core import to_jsonable_python
 from fingerprint_server_sdk import FingerprintApi, Configuration
 from fingerprint_server_sdk.api_response import ApiResponse
 from fingerprint_server_sdk.configuration import Region
@@ -10,8 +11,10 @@ from flask import request, jsonify
 
 
 def create_client():
-    api_key = request.args.get('api_key', '')
-    region = request.args.get('region')
+    # GET routes send credentials in the query, POST routes in the JSON body
+    params = request.get_json(silent=True) or {} if request.method == 'POST' else request.args
+    api_key = params.get('api_key', '')
+    region = params.get('region')
     # Bypass client validation to get Server API v4 error response
     try:
         resolved_region = Region(region) if region else None
@@ -22,7 +25,8 @@ def create_client():
 
 
 def prepare_response(data, code, raw_data):
-    parsed = data.to_dict() if data is not None else data
+    # Flask would format datetimes as HTTP dates, so convert them to ISO 8601 like the API does
+    parsed = to_jsonable_python(data.to_dict()) if data is not None else data
     return {
         "code": code,
         "originalResponse": str(raw_data),
