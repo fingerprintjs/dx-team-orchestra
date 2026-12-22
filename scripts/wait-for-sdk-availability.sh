@@ -50,7 +50,8 @@ case $LANGUAGE in
     "python")
         VERSION="$strip_v"
         PY_PACKAGE="${PACKAGE_NAME:-fingerprint-server-sdk}"
-        CHECK_URL="https://pypi.org/pypi/${PY_PACKAGE}/${VERSION}/json"
+        DOWNLOAD_DIR=$(mktemp -d)
+        trap 'rm -rf "$DOWNLOAD_DIR"' EXIT
         ;;
     "php")
         VERSION="$strip_v"
@@ -75,6 +76,11 @@ check_version_available() {
         # PHP requires parsing the JSON response to find the specific version
         curl -sf "$CHECK_URL" | \
             jq -e ".packages[\"${PHP_PACKAGE}\"][] | select(.version == \"$VERSION\")" > /dev/null
+    elif [[ "$LANGUAGE" == "python" ]]; then
+        # PyPI's JSON API can serve a new version before the index pip resolves against includes it,
+        # so check with pip itself.
+        CHECK_OUTPUT=$(pip download --no-deps --no-cache-dir --disable-pip-version-check \
+            -d "$DOWNLOAD_DIR" "${PY_PACKAGE}==${VERSION}" 2>&1)
     else
         curl "${CURL_OPTS[@]}" "$CHECK_URL"
     fi
@@ -91,6 +97,9 @@ for attempt in $(seq 1 $MAX_ATTEMPTS); do
 
     if [[ $attempt -eq $MAX_ATTEMPTS ]]; then
         echo "ERROR: Version $VERSION not available after $MAX_ATTEMPTS attempts. Giving up."
+        if [[ -n "$CHECK_OUTPUT" ]]; then
+            echo "$CHECK_OUTPUT"
+        fi
         exit 1
     fi
 
