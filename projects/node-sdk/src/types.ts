@@ -7,12 +7,12 @@ export type Handler<QueryParams, RequestBody = {}> = (
 
 export type MusicianResponse<Response200Type> =
   | {
-      code: 200
+      code: 200 | 202
       originalResponse: Response200Type
       parsedResponse: Response200Type
     }
   | {
-      code: Exclude<number, 200> // or 4**, 5** in case of error
+      code: Exclude<number, 200 | 202> // or 4**, 5** in case of error
       originalResponse: unknown
       parsedResponse: unknown
     }
