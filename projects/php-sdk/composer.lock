@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "80d0efbba214073361d5c61ec5321dcf",
+    "content-hash": "588a3b5179803f1e8584cf088ad7270e",
     "packages": [
         {
             "name": "fingerprint/fingerprint-pro-server-api-sdk",
@@ -75,16 +75,16 @@
         },
         {
             "name": "fingerprint/server-sdk",
-            "version": "7.10.0-beta.1",
+            "version": "7.10.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/fingerprintjs/php-sdk.git",
-                "reference": "e0627281deb654d153dba459993cdc99e39bc98e"
+                "reference": "31dad2aacd13d4e2ba2209ad24d90209eb91fa74"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/fingerprintjs/php-sdk/zipball/e0627281deb654d153dba459993cdc99e39bc98e",
-                "reference": "e0627281deb654d153dba459993cdc99e39bc98e",
+                "url": "https://api.github.com/repos/fingerprintjs/php-sdk/zipball/31dad2aacd13d4e2ba2209ad24d90209eb91fa74",
+                "reference": "31dad2aacd13d4e2ba2209ad24d90209eb91fa74",
                 "shasum": ""
             },
             "require": {
@@ -144,9 +144,10 @@
             ],
             "support": {
                 "issues": "https://github.com/fingerprintjs/php-sdk/issues",
-                "source": "https://github.com/fingerprintjs/php-sdk/tree/v7.10.0-beta.1"
+                "source": "https://github.com/fingerprintjs/php-sdk/tree/v7.10.0"
             },
-            "time": "2026-12-22T15:22:17+00:00"
+            "time": "2026-12-22T21:41:44+00:00",
+            "published-time": "2026-12-22T21:44:28+00:00"
         },
         {
             "name": "guzzlehttp/guzzle",
@@ -1154,9 +1155,7 @@
     "packages-dev": [],
     "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {
-        "fingerprint/server-sdk": 10
-    },
+    "stability-flags": {},
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {},
